@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRA 临床试验全流程节点管理系统</title>
+    <style>
+        :root {
+            --primary: #1890ff;
+            --success: #52c41a;
+            --warning: #faad14;
+            --danger: #ff4d4f;
+            --excel: #107c41;
+            --calendar: #fa541c;
+            --bg: #f0f2f5;
+            --border: #e8e8e8;
+        }
+
+        body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background-color: var(--bg); margin: 0; padding: 20px; color: #333; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; max-width: 950px; margin: 0 auto 15px; flex-wrap: wrap; gap: 15px;}
+        .header h1 { color: var(--primary); margin: 0; font-size: 24px; }
+        .header-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center;}
+
+        .container { max-width: 950px; margin: 0 auto; }
+
+        /* 按钮通用样式 */
+        button { cursor: pointer; padding: 6px 12px; border: none; border-radius: 4px; font-size: 14px; transition: 0.2s; }
+        button:active { transform: scale(0.95); }
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: #096dd9; }
+        .btn-success { background-color: var(--success); color: white; }
+        .btn-excel { background-color: var(--excel); color: white; font-weight: bold;}
+        .btn-excel:hover { background-color: #0b5e31; }
+        .btn-calendar { background-color: var(--calendar); color: white; font-weight: bold;}
+        .btn-calendar:hover { background-color: #d4380d; }
+        .btn-danger { background-color: var(--danger); color: white; padding: 6px 12px; font-size: 14px;}
+        .btn-danger-small { background-color: var(--danger); color: white; padding: 4px 8px; font-size: 12px;}
+        .btn-outline { background-color: white; border: 1px solid var(--primary); color: var(--primary); }
+        .btn-outline:hover { background-color: #e6f7ff; }
+        .btn-outline-danger { background-color: white; border: 1px solid var(--danger); color: var(--danger); padding: 4px 8px; font-size: 12px;}
+        .btn-outline-danger:hover { background-color: #fff1f0; }
+
+        /* 中心切换栏 */
+        .center-selector { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; border-bottom: 2px solid var(--border); align-items: center; max-width: 950px; margin-left: auto; margin-right: auto;}
+        .center-pill { padding: 8px 15px; background: white; border: 1px solid #ccc; border-radius: 20px; font-size: 14px; cursor: pointer; white-space: nowrap; transition: 0.2s; color: #555;}
+        .center-pill:hover { border-color: var(--primary); color: var(--primary); }
+        .center-pill.active { background: var(--primary); color: white; border-color: var(--primary); font-weight: bold; box-shadow: 0 2px 6px rgba(24,144,255,0.3);}
+        .btn-add-center { background: #fafafa; border: 1px dashed var(--primary); color: var(--primary); padding: 8px 15px; border-radius: 20px; font-size: 14px; cursor: pointer; white-space: nowrap;}
+        
+        /* 中心信息卡片 */
+        .center-info-card { background: white; border-radius: 8px; padding: 15px 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: flex-start;}
+        .center-info-content h2 { margin: 0 0 10px 0; color: var(--primary); font-size: 20px; display: flex; align-items: center; gap: 10px;}
+        .center-info-detail { font-size: 13px; color: #555; display: flex; flex-direction: column; gap: 5px;}
+        .center-info-detail span i { color: #888; width: 20px; display: inline-block; }
+
+        /* 板块切换 Tab 样式 */
+        .tabs-container { margin: 0 auto 20px; border-bottom: 2px solid var(--border); display: flex; gap: 20px; }
+        .tab-item { padding: 10px 5px; font-size: 16px; font-weight: bold; color: #666; cursor: pointer; position: relative; transition: 0.3s; }
+        .tab-item.active { color: var(--primary); }
+        .tab-item.active::after { content: ''; position: absolute; bottom: -2px; left: 0; width: 100%; height: 3px; background-color: var(--primary); border-radius: 3px 3px 0 0; }
+        .tab-count { background: #eee; color: #666; font-size: 12px; padding: 2px 6px; border-radius: 10px; margin-left: 5px; }
+        .tab-item.active .tab-count { background: #e6f7ff; color: var(--primary); }
+
+        /* 卡片样式 */
+        .project-card { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 20px; padding: 20px; transition: 0.3s;}
+        .project-card.archived { opacity: 0.85; background: #fafafa; }
+        .project-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--primary); padding-bottom: 10px; flex-wrap: wrap; gap: 10px;}
+        .project-card.archived .project-header { border-bottom-color: #999; }
+        .project-title-area { flex: 1; cursor: pointer; user-select: none; }
+        .project-title-area:hover .project-title { color: var(--primary); }
+        .project-title { font-size: 18px; font-weight: bold; margin: 0; display: flex; align-items: center; gap: 10px; transition: 0.2s;}
+        .project-dates { font-size: 13px; color: #666; margin-top: 6px; margin-left: 25px; }
+        .project-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;}
+        .collapse-icon { font-size: 14px; color: #999; width: 16px; display: inline-block; transition: 0.2s;}
+        .export-cb { transform: scale(1.2); cursor: pointer; margin-right: 5px; }
+        .project-body { margin-top: 15px; }
+
+        /* 节点与事件 */
+        .milestone { margin-bottom: 20px; border-left: 3px solid #d9d9d9; padding-left: 15px; background: #fafafa; padding: 10px 10px 10px 15px; border-radius: 0 6px 6px 0; transition: all 0.2s; }
+        .milestone[draggable="true"] { cursor: grab; }
+        .milestone[draggable="true"]:active { cursor: grabbing; }
+        .milestone.dragging { opacity: 0.4; background: #e6f7ff; }
+        .milestone.drag-over { border-top: 3px dashed var(--primary); padding-top: 15px; }
+        .milestone-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; flex-wrap: wrap; gap: 10px;}
+        .milestone-title-area { flex: 1; pointer-events: none; } 
+        .milestone-title { font-size: 15px; font-weight: bold; color: #333; display: flex; align-items: center; gap: 8px;}
+        .drag-handle { color: #ccc; cursor: grab; font-size: 16px; margin-right: 5px; pointer-events: auto; }
+        .milestone-dates { font-size: 12px; color: #888; margin-top: 6px; margin-left: 28px; pointer-events: auto; }
+        .milestone-actions { display: flex; gap: 8px; pointer-events: auto; }
+
+        .task-list { display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+        .task-item { display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 10px 15px; }
+        .task-info { flex: 1; }
+        .task-name { font-weight: 500; margin-bottom: 4px; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+        .task-dates { font-size: 12px; color: #888; }
+        .task-status-area { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end;}
+        
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; color: white; display: inline-block;}
+        .countdown { font-size: 12px; font-weight: bold; min-width: 65px; text-align: right; }
+        .status-normal { background-color: var(--primary); color: white; }
+        .status-warning { background-color: var(--warning); color: white; }
+        .status-danger { background-color: var(--danger); color: white; }
+        .status-archived { background-color: #999; color: white; }
+        
+        .task-normal .badge { background-color: var(--primary); }
+        .task-normal .countdown { color: var(--primary); }
+        .task-warning .badge { background-color: var(--warning); }
+        .task-warning .countdown { color: var(--warning); }
+        .task-danger .badge { background-color: var(--danger); }
+        .task-danger .countdown { color: var(--danger); }
+        .task-success .badge { background-color: var(--success); }
+        .task-success .countdown { color: #888; }
+        .task-success .task-name span { text-decoration: line-through; color: #888; }
+
+        .clickable-date { cursor: pointer; border-bottom: 1px dashed #999; transition: color 0.2s, border-bottom-color 0.2s; padding-bottom: 1px; }
+        .clickable-date:hover { color: var(--primary); border-bottom-color: var(--primary); }
+
+        /* 弹窗样式 */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 9999; align-items: center; justify-content: center; }
+        .modal { background: white; width: 420px; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 10000; max-height: 90vh; overflow-y: auto;}
+        .modal h3 { margin-top: 0; margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-size: 14px; font-weight: bold; color:#333;}
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit;}
+        .form-group textarea { resize: vertical; height: 60px; }
+        
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 25px; }
+        .btn-cancel { background: #f5f5f5; color: #333; border: 1px solid #ccc; }
+
+        .empty-state { text-align: center; padding: 50px; color: #888; background: #fff; border-radius: 8px; border: 1px dashed #ccc;}
+        .divider { width: 1px; height: 20px; background-color: #ccc; margin: 0 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>CRA 临床试验管理系统</h1>
+        <div class="header-actions">
+            <button class="btn-calendar" onclick="openCalendarConfigModal()">📅 导出日历</button>
+            <button class="btn-excel" onclick="exportExcel()">📊 导出Excel</button>
+            <div class="divider"></div>
+            <button class="btn-outline" onclick="exportData()">⬇️ 备份</button>
+            <button class="btn-outline" onclick="document.getElementById('importFile').click()">⬆️ 恢复</button>
+            <input type="file" id="importFile" style="display:none" accept=".json" onchange="importData(event)">
+        </div>
+    </div>
+
+    <!-- 中心切换栏 -->
+    <div class="center-selector" id="centerSelector">
+        <!-- 动态渲染中心 Pills -->
+    </div>
+
+    <div class="container">
+        <!-- 中心详细信息卡片 -->
+        <div id="centerInfoArea"></div>
+
+        <!-- 板块切换 Tabs -->
+        <div class="tabs-container" id="tabsContainer" style="display:none;">
+            <div class="tab-item active" id="tab-active" onclick="switchTab('active')">
+                进行中项目 <span class="tab-count" id="count-active">0</span>
+            </div>
+            <div class="tab-item" id="tab-completed" onclick="switchTab('completed')">
+                已归档项目 <span class="tab-count" id="count-completed">0</span>
+            </div>
+        </div>
+
+        <div id="app"></div>
+    </div>
+
+    <!-- 弹窗：新建/编辑中心 -->
+    <div class="modal-overlay" id="centerModal">
+        <div class="modal">
+            <h3 id="centerModalTitle">录入新研究中心</h3>
+            <input type="hidden" id="editCenterId">
+            <div class="form-group">
+                <label>研究中心名称 (必填)</label>
+                <input type="text" id="inputCenterName" placeholder="例如：北京协和医院">
+            </div>
+            <div class="form-group">
+                <label>中心具体地址</label>
+                <textarea id="inputHospitalAddress" placeholder="科室、楼层、联系人等详细地址信息"></textarea>
+            </div>
+            <div class="form-group">
+                <label>差旅住宿地址</label>
+                <textarea id="inputAccommodationAddress" placeholder="常住酒店名称及地址，方便出差参考"></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeModal('centerModal')">取消</button>
+                <button class="btn-primary" onclick="saveCenter()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 弹窗：转移项目中心 -->
+    <div class="modal-overlay" id="moveProjectModal">
+        <div class="modal">
+            <h3>转移项目至其他中心</h3>
+            <input type="hidden" id="moveProjectId">
+            <div class="form-group">
+                <label>目标中心</label>
+                <select id="targetCenterSelect">
+                    <!-- 动态渲染 -->
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeModal('moveProjectModal')">取消</button>
+                <button class="btn-primary" onclick="executeMoveProject()">确认转移</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 弹窗：新建项目 -->
+    <div class="modal-overlay" id="projectModal"><div class="modal"><h3>录入新项目</h3><div class="form-group"><label>项目名称</label><input type="text" id="inputProjectName" placeholder="例如：抗肿瘤靶向药临床III期"></div><div class="form-group"><label>项目开始日期</label><input type="date" id="inputProjectStartDate"></div><div class="form-group"><label>项目截止日期</label><input type="date" id="inputProjectEndDate"></div><div class="modal-actions"><button class="btn-cancel" onclick="closeModal('projectModal')">取消</button><button class="btn-primary" onclick="saveProject()">保存</button></div></div></div>
+
+    <!-- 弹窗：新建大节点 -->
+    <div class="modal-overlay" id="milestoneModal"><div class="modal"><h3>录入项目大节点</h3><input type="hidden" id="currentProjectId"><div class="form-group"><label>节点名称</label><input type="text" id="inputMilestoneName" list="craMilestoneOptions" placeholder="请选择或手动输入节点名称"><datalist id="craMilestoneOptions"><option value="试验前期准备 (Study Start-up)"></option><option value="伦理递交与审批 (EC Submission)"></option><option value="遗传办审批 (HGRAC)"></option><option value="临床试验协议签署 (CTA)"></option><option value="中心启动 (Site Initiation / SIV)"></option><option value="受试者入组阶段 (Patient Enrollment)"></option><option value="数据清理与锁库 (DBL)"></option><option value="中心关闭 (Site Closure / COV)"></option></datalist></div><div class="form-group"><label>开始日期</label><input type="date" id="inputMilestoneStartDate"></div><div class="form-group"><label>截止日期</label><input type="date" id="inputMilestoneEndDate"></div><div class="modal-actions"><button class="btn-cancel" onclick="closeModal('milestoneModal')">取消</button><button class="btn-primary" onclick="saveMilestone()">保存</button></div></div></div>
+
+    <!-- 弹窗：新建事件 -->
+    <div class="modal-overlay" id="taskModal"><div class="modal"><h3>录入具体事件</h3><input type="hidden" id="taskProjectId"><input type="hidden" id="taskMilestoneId"><div class="form-group"><label>事件名称</label><input type="text" id="inputTaskName" placeholder="例如：首例受试者知情同意(FPI)"></div><div class="form-group"><label>开始日期</label><input type="date" id="inputStartDate"></div><div class="form-group"><label>截止日期</label><input type="date" id="inputEndDate"></div><div class="modal-actions"><button class="btn-cancel" onclick="closeModal('taskModal')">取消</button><button class="btn-primary" onclick="saveTask()">保存</button></div></div></div>
+
+    <!-- 弹窗：修改日期 -->
+    <div class="modal-overlay" id="editDateModal"><div class="modal"><h3>修改时间计划</h3><input type="hidden" id="editType"><input type="hidden" id="editProjectId"><input type="hidden" id="editMilestoneId"><input type="hidden" id="editTaskId"><div class="form-group"><label>当前对象</label><input type="text" id="editTargetName" disabled style="background:#f5f5f5; color:#666;"></div><div class="form-group"><label>开始日期</label><input type="date" id="editStartDate"></div><div class="form-group"><label>截止日期</label><input type="date" id="editEndDate"></div><div class="modal-actions"><button class="btn-cancel" onclick="closeModal('editDateModal')">取消</button><button class="btn-primary" onclick="saveEditedDate()">保存修改</button></div></div></div>
+
+    <!-- 弹窗：日历导出高级配置 -->
+    <div class="modal-overlay" id="calendarConfigModal"><div class="modal"><h3>📅 日历提醒高级设置</h3><div class="form-group"><label>提前几天开始提醒？</label><div class="input-group"><span>截止日期前的</span><input type="number" id="calDaysBefore" value="3" min="1" max="30"><span>天</span></div></div><div class="form-group"><label>手机闹钟几点响铃？</label><input type="time" id="calAlertTime" value="08:30"></div><div class="form-group"><label>手机提醒策略设置</label><div class="radio-group"><label class="radio-label"><input type="radio" name="calMode" value="single" checked><div><div>固定提醒 (生成 1 条通知)</div><div class="radio-desc">只在进入倒计时的第 1 天响铃一次。</div></div></label><label class="radio-label"><input type="radio" name="calMode" value="continuous"><div><div>连续提醒 (每天生成通知)</div><div class="radio-desc">这几天里，每天都会生成一条独立日程准时响铃。</div></div></label></div></div><div class="modal-actions"><button class="btn-cancel" onclick="closeModal('calendarConfigModal')">取消</button><button class="btn-calendar" onclick="executeExportCalendar()">生成提醒文件</button></div></div></div>
+
+<script>
+    // 全新存储 Key，包含中心层级
+    const STORAGE_KEY = 'cra_data_v3_centers';
+    const OLD_STORAGE_KEY = 'cra_data_v2_safe';
+    
+    let centersData = [];
+    let currentCenterId = null;
+    let currentTab = 'active'; 
+    let dragInfo = null; 
+
+    function generateId() { return 'id_' + Math.random().toString(36).substr(2, 9); }
+
+    function init() {
+        try {
+            const savedData = localStorage.getItem(STORAGE_KEY);
+            if (savedData) { 
+                centersData = JSON.parse(savedData); 
+            } else {
+                // 无缝数据迁移：把旧版项目数据包装进“默认研究中心”
+                const oldData = localStorage.getItem(OLD_STORAGE_KEY);
+                if (oldData) {
+                    const parsedOld = JSON.parse(oldData);
+                    if (parsedOld && parsedOld.length > 0) {
+                        centersData = [{
+                            id: generateId(),
+                            name: "默认研究中心 (旧数据)",
+                            hospitalAddress: "请点击右上角编辑完善详细地址",
+                            accommodationAddress: "",
+                            projects: parsedOld
+                        }];
+                        syncData(); // 升级存储
+                    }
+                }
+            }
+        } catch (e) { console.warn("本地缓存读取失败"); }
+        
+        if (centersData.length > 0 && !currentCenterId) {
+            currentCenterId = centersData[0].id;
+        }
+        render();
+    }
+
+    function syncData() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(centersData)); } catch (e) {}
+        render();
+    }
+
+    // ================= 弹窗公共逻辑 =================
+    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { 
+        document.getElementById(id).style.display = 'none'; 
+        document.querySelectorAll(`#${id} input[type="text"]:not([disabled]), #${id} input[type="date"], #${id} textarea`).forEach(input => input.value = ''); 
+    }
+
+    // ================= 中心管理逻辑 =================
+    function switchCenter(centerId) {
+        currentCenterId = centerId;
+        currentTab = 'active'; // 切换中心时默认回到进行中
+        render();
+    }
+
+    function openCenterModal(editId = null) {
+        if (editId) {
+            document.getElementById('centerModalTitle').innerText = '编辑研究中心信息';
+            const center = centersData.find(c => c.id === editId);
+            document.getElementById('editCenterId').value = center.id;
+            document.getElementById('inputCenterName').value = center.name;
+            document.getElementById('inputHospitalAddress').value = center.hospitalAddress || '';
+            document.getElementById('inputAccommodationAddress').value = center.accommodationAddress || '';
+        } else {
+            document.getElementById('centerModalTitle').innerText = '录入新研究中心';
+            document.getElementById('editCenterId').value = '';
+        }
+        openModal('centerModal');
+    }
+
+    function saveCenter() {
+        const name = document.getElementById('inputCenterName').value.trim();
+        const hospAddr = document.getElementById('inputHospitalAddress').value.trim();
+        const accAddr = document.getElementById('inputAccommodationAddress').value.trim();
+        const editId = document.getElementById('editCenterId').value;
+
+        if (!name) return alert('请输入中心名称！');
+
+        if (editId) {
+            const center = centersData.find(c => c.id === editId);
+            center.name = name; center.hospitalAddress = hospAddr; center.accommodationAddress = accAddr;
+        } else {
+            const newCenter = { id: generateId(), name: name, hospitalAddress: hospAddr, accommodationAddress: accAddr, projects: [] };
+            centersData.push(newCenter);
+            currentCenterId = newCenter.id;
+        }
+        closeModal('centerModal'); syncData();
+    }
+
+    function deleteCenter(centerId) {
+        if(!confirm('🚨 极其危险的操作！\n确定要删除整个研究中心吗？\n删除后，该中心下的【所有项目、节点、事件】将全部永久丢失！')) return;
+        centersData = centersData.filter(c => c.id !== centerId);
+        if (centersData.length > 0) { currentCenterId = centersData[0].id; } 
+        else { currentCenterId = null; }
+        syncData();
+    }
+
+    // ================= 项目转移逻辑 =================
+    function openMoveProjectModal(projectId) {
+        const select = document.getElementById('targetCenterSelect');
+        select.innerHTML = '';
+        const otherCenters = centersData.filter(c => c.id !== currentCenterId);
+        
+        if (otherCenters.length === 0) return alert("当前只有 1 个中心，无法转移。请先新建其他研究中心。");
+        
+        otherCenters.forEach(c => {
+            select.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+        });
+        document.getElementById('moveProjectId').value = projectId;
+        openModal('moveProjectModal');
+    }
+
+    function executeMoveProject() {
+        const pId = document.getElementById('moveProjectId').value;
+        const targetCId = document.getElementById('targetCenterSelect').value;
+        
+        const currentCenter = centersData.find(c => c.id === currentCenterId);
+        const targetCenter = centersData.find(c => c.id === targetCId);
+        
+        const projectIndex = currentCenter.projects.findIndex(p => p.id === pId);
+        if (projectIndex > -1) {
+            const projectToMove = currentCenter.projects.splice(projectIndex, 1)[0];
+            targetCenter.projects.push(projectToMove);
+            closeModal('moveProjectModal');
+            alert(`✅ 项目已成功转移至【${targetCenter.name}】`);
+            syncData();
+        }
+    }
+
+    // ================= 辅助函数：获取当前中心及当前项目 =================
+    function getCurrentCenter() { return centersData.find(c => c.id === currentCenterId); }
+    function getProject(pId) { const c = getCurrentCenter(); return c ? c.projects.find(p => p.id === pId) : null; }
+
+    // ================= 板块切换与表单唤起 =================
+    function switchTab(tab) {
+        currentTab = tab;
+        document.getElementById('tab-active').classList.toggle('active', tab === 'active');
+        document.getElementById('tab-completed').classList.toggle('active', tab === 'completed');
+        render();
+    }
+
+    function showAddMilestone(projectId) { document.getElementById('currentProjectId').value = projectId; openModal('milestoneModal'); }
+    function showAddTask(projectId, milestoneId) { document.getElementById('taskProjectId').value = projectId; document.getElementById('taskMilestoneId').value = milestoneId; openModal('taskModal'); }
+
+    // ================= 日期修改 =================
+    function openEditDateModal(event, type, pId, mId = null, tId = null) {
+        event.stopPropagation(); 
+        document.getElementById('editType').value = type;
+        document.getElementById('editProjectId').value = pId;
+        document.getElementById('editMilestoneId').value = mId;
+        document.getElementById('editTaskId').value = tId;
+
+        let targetName = ""; let startDate = ""; let endDate = "";
+        const project = getProject(pId);
+        if (!project) return;
+
+        if (type === 'project') { targetName = `[项目] ${project.name}`; startDate = project.startDate || ""; endDate = project.endDate || ""; } 
+        else if (type === 'milestone') { const m = project.milestones.find(m => m.id === mId); targetName = `[大节点] ${m.name}`; startDate = m.startDate || ""; endDate = m.endDate || ""; } 
+        else if (type === 'task') { const m = project.milestones.find(m => m.id === mId); const t = m.tasks.find(t => t.id === tId); targetName = `[事件] ${t.name}`; startDate = t.startDate || ""; endDate = t.endDate || ""; }
+
+        document.getElementById('editTargetName').value = targetName; document.getElementById('editStartDate').value = startDate; document.getElementById('editEndDate').value = endDate;
+        openModal('editDateModal');
+    }
+
+    function saveEditedDate() {
+        const type = document.getElementById('editType').value;
+        const pId = document.getElementById('editProjectId').value;
+        const mId = document.getElementById('editMilestoneId').value;
+        const tId = document.getElementById('editTaskId').value;
+        const startDate = document.getElementById('editStartDate').value;
+        const endDate = document.getElementById('editEndDate').value;
+
+        if (type === 'task' && (!startDate || !endDate)) return alert("事件的开始和截止日期必填！");
+        if (startDate && endDate && new Date(startDate) > new Date(endDate)) return alert("开始日期不能晚于截止日期！");
+        if ((startDate && !endDate) || (!startDate && endDate)) return alert("开始日期和截止日期需同时填写或同时清空！");
+
+        const project = getProject(pId);
+        if (!project) return;
+
+        if (type === 'project') { project.startDate = startDate; project.endDate = endDate; } 
+        else if (type === 'milestone') { const m = project.milestones.find(m => m.id === mId); if(m) { m.startDate = startDate; m.endDate = endDate; } } 
+        else if (type === 'task') { const m = project.milestones.find(m => m.id === mId); if(m) { const t = m.tasks.find(t => t.id === tId); if(t) { t.startDate = startDate; t.endDate = endDate; } } }
+
+        closeModal('editDateModal'); syncData();
+    }
+
+    // ================= CRUD 数据保存 =================
+    function saveProject() {
+        const center = getCurrentCenter();
+        if(!center) return alert("请先选择或新建一个研究中心！");
+        const name = document.getElementById('inputProjectName').value.trim();
+        const startDate = document.getElementById('inputProjectStartDate').value;
+        const endDate = document.getElementById('inputProjectEndDate').value;
+        if (!name) return alert('请输入项目名称');
+        if ((startDate && !endDate) || (!startDate && endDate)) return alert('开始与截止日期需同填或同空');
+        if (startDate && endDate && new Date(startDate) > new Date(endDate)) return alert('开始不能晚于截止');
+        
+        center.projects.push({ id: generateId(), name: name, startDate: startDate, endDate: endDate, milestones: [], isCollapsed: false, isCompleted: false });
+        currentTab = 'active'; switchTab('active');
+        closeModal('projectModal'); syncData();
+    }
+
+    function saveMilestone() {
+        const projectId = document.getElementById('currentProjectId').value;
+        const name = document.getElementById('inputMilestoneName').value.trim();
+        const startDate = document.getElementById('inputMilestoneStartDate').value;
+        const endDate = document.getElementById('inputMilestoneEndDate').value;
+        if (!name) return alert('请输入节点名称');
+        if (!startDate || !endDate) return alert('请选择开始与截止日期');
+        if (new Date(startDate) > new Date(endDate)) return alert('开始不能晚于截止');
+        const project = getProject(projectId);
+        if (project) { project.milestones.push({ id: generateId(), name: name, startDate: startDate, endDate: endDate, tasks: [] }); project.isCollapsed = false;}
+        closeModal('milestoneModal'); syncData();
+    }
+
+    function saveTask() {
+        const projectId = document.getElementById('taskProjectId').value;
+        const milestoneId = document.getElementById('taskMilestoneId').value;
+        const name = document.getElementById('inputTaskName').value.trim();
+        const startDate = document.getElementById('inputStartDate').value;
+        const endDate = document.getElementById('inputEndDate').value;
+        if (!name || !startDate || !endDate) return alert('请完整填写');
+        if (new Date(startDate) > new Date(endDate)) return alert('开始不能晚于截止');
+        const project = getProject(projectId);
+        if (project) {
+            const milestone = project.milestones.find(m => m.id === milestoneId);
+            if (milestone) milestone.tasks.push({ id: generateId(), name: name, startDate: startDate, endDate: endDate, completed: false });
+            project.isCollapsed = false;
+        }
+        closeModal('taskModal'); syncData();
+    }
+
+    function toggleCollapse(projectId) { const project = getProject(projectId); if(project) { project.isCollapsed = !project.isCollapsed; syncData(); } }
+    function toggleProjectArchive(projectId) { const project = getProject(projectId); if(project) { project.isCompleted = !project.isCompleted; project.isCollapsed = true; syncData(); } }
+    function toggleTask(projectId, milestoneId, taskId) { const project = getProject(projectId); if(project) { const milestone = project.milestones.find(m => m.id === milestoneId); if(milestone) { const task = milestone.tasks.find(t => t.id === taskId); if(task) { task.completed = !task.completed; syncData(); } } } }
+    function deleteTask(projectId, milestoneId, taskId) { if(!confirm('确定删除该事件吗？')) return; const project = getProject(projectId); const milestone = project.milestones.find(m => m.id === milestoneId); milestone.tasks = milestone.tasks.filter(t => t.id !== taskId); syncData(); }
+    function deleteMilestone(projectId, milestoneId) { if(!confirm('⚠️ 确定删除大节点及下属事件吗？')) return; const project = getProject(projectId); if(project) { project.milestones = project.milestones.filter(m => m.id !== milestoneId); syncData(); } }
+    function deleteProject(projectId) { if(!confirm('⚠️ 危险！确定删除整个项目吗？')) return; const center = getCurrentCenter(); center.projects = center.projects.filter(p => p.id !== projectId); syncData(); }
+
+    // ================= 导入导出(JSON备份) =================
+    function exportData() {
+        if (centersData.length === 0) return alert("无可导出数据！");
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(centersData)], { type: "application/json" }));
+        a.download = `CRA全中心备份_${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+    function importData(event) {
+        const file = event.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                // 简单校验是否包含中心格式
+                if (Array.isArray(data) && confirm("导入将覆盖现有所有中心的数据，确定吗？")) { 
+                    centersData = data; 
+                    if(centersData.length > 0) currentCenterId = centersData[0].id;
+                    syncData(); alert("导入成功！"); 
+                }
+            } catch (err) { alert("文件格式错误！"); }
+            event.target.value = ''; 
+        };
+        reader.readAsText(file);
+    }
+
+    function getSelectedProjects() {
+        const center = getCurrentCenter();
+        if(!center) return [];
+        const checkedBoxes = document.querySelectorAll('.export-cb:checked');
+        if (checkedBoxes.length > 0) {
+            const checkedIds = Array.from(checkedBoxes).map(cb => cb.value);
+            return center.projects.filter(p => checkedIds.includes(p.id));
+        } else {
+            return center.projects.filter(p => currentTab === 'completed' ? p.isCompleted : !p.isCompleted);
+        }
+    }
+
+    // ================= 导出 Excel =================
+    function exportExcel() {
+        const center = getCurrentCenter();
+        const exportList = getSelectedProjects();
+        if (!center || exportList.length === 0) return alert("当前可导出的项目为空！");
+
+        let csvContent = "\uFEFF"; 
+        csvContent += "研究中心,项目名称,项目开始日期,项目截止日期,大节点名称,节点开始日期,节点截止日期,具体事件名称,事件开始日期,事件截止日期,事件状态,倒计时/逾期\n";
+        const cName = `"${(center.name || '').replace(/"/g, '""')}"`;
+
+        exportList.forEach(project => {
+            const pName = `"${(project.name || '').replace(/"/g, '""')}"`;
+            const pStart = project.startDate || '-'; const pEnd = project.endDate || '-';
+
+            if (project.milestones.length === 0) {
+                csvContent += `${cName},${pName},${pStart},${pEnd},-,-,-,-,-,-,-,-\n`;
+            } else {
+                project.milestones.forEach(milestone => {
+                    const mName = `"${(milestone.name || '').replace(/"/g, '""')}"`;
+                    const mStart = milestone.startDate || '-'; const mEnd = milestone.endDate || '-';
+
+                    if (milestone.tasks.length === 0) {
+                        csvContent += `${cName},${pName},${pStart},${pEnd},${mName},${mStart},${mEnd},-,-,-,-,-\n`;
+                    } else {
+                        milestone.tasks.forEach(task => {
+                            const tName = `"${(task.name || '').replace(/"/g, '""')}"`;
+                            const tStart = task.startDate || '-'; const tEnd = task.endDate || '-';
+                            
+                            let statusText = ''; let countText = '';
+                            if(task.completed) { statusText = '已完成'; countText = '-'; } 
+                            else {
+                                const res = analyzeDateOnly(task.endDate);
+                                if(!res) { statusText = '未定'; countText = '-'; }
+                                else {
+                                    if(res.class === 'status-danger') statusText = '已逾期'; else if(res.class === 'status-warning') statusText = '即将到期'; else statusText = '进行中';
+                                    countText = res.text.replace(/\s+/g, ' '); 
+                                }
+                            }
+                            csvContent += `${cName},${pName},${pStart},${pEnd},${mName},${mStart},${mEnd},${tName},${tStart},${tEnd},${statusText},${countText}\n`;
+                        });
+                    }
+                });
+            }
+        });
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = `CRA进度表_${center.name}_${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+
+    // ================= 导出 日历 (.ics) =================
+    function openCalendarConfigModal() {
+        const exportList = getSelectedProjects();
+        if (exportList.length === 0) return alert("当前无可导出的项目！请先勾选。");
+        openModal('calendarConfigModal');
+    }
+
+    function buildUTCStringFromChinaTime(dateStr, timeStr) {
+        const chinaIsoStr = `${dateStr}T${timeStr}:00+08:00`;
+        const exactDateObj = new Date(chinaIsoStr);
+        const year = exactDateObj.getUTCFullYear();
+        const month = String(exactDateObj.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(exactDateObj.getUTCDate()).padStart(2, '0');
+        const hour = String(exactDateObj.getUTCHours()).padStart(2, '0');
+        const min = String(exactDateObj.getUTCMinutes()).padStart(2, '0');
+        return `${year}${month}${day}T${hour}${min}00Z`;
+    }
+
+    function addMinutesToUTCString(chinaIsoStr, minutesToAdd) {
+        const exactDateObj = new Date(chinaIsoStr);
+        exactDateObj.setMinutes(exactDateObj.getMinutes() + minutesToAdd);
+        const year = exactDateObj.getUTCFullYear();
+        const month = String(exactDateObj.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(exactDateObj.getUTCDate()).padStart(2, '0');
+        const hour = String(exactDateObj.getUTCHours()).padStart(2, '0');
+        const min = String(exactDateObj.getUTCMinutes()).padStart(2, '0');
+        return `${year}${month}${day}T${hour}${min}00Z`;
+    }
+
+    function executeExportCalendar() {
+        const daysBefore = parseInt(document.getElementById('calDaysBefore').value) || 3;
+        let alertTime = document.getElementById('calAlertTime').value || "08:30";
+        if(alertTime.length === 4) alertTime = "0" + alertTime; 
+        
+        const mode = document.querySelector('input[name="calMode"]:checked').value; 
+        const exportList = getSelectedProjects();
+        const center = getCurrentCenter();
+        
+        let icsContent = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//CRA Clinical Node System//CN\nCALSCALE:GREGORIAN\n";
+        const nowUTC = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + "Z"; 
+        let eventCount = 0;
+
+        exportList.forEach(project => {
+            if (project.isCompleted) return;
+
+            project.milestones.forEach(milestone => {
+                milestone.tasks.forEach(task => {
+                    if (!task.completed && task.startDate && task.endDate) {
+                        
+                        const endObj = new Date(`${task.endDate}T00:00:00+08:00`);
+                        const startObj = new Date(`${task.startDate}T00:00:00+08:00`);
+                        
+                        let alertStartObj = new Date(endObj.getTime());
+                        alertStartObj.setDate(alertStartObj.getDate() - (daysBefore - 1));
+                        if (alertStartObj < startObj) alertStartObj = new Date(startObj.getTime());
+
+                        let alertDates = [];
+                        if (mode === 'single') { alertDates.push(alertStartObj); } 
+                        else {
+                            let loopDate = new Date(alertStartObj.getTime());
+                            while (loopDate <= endObj) { alertDates.push(new Date(loopDate.getTime())); loopDate.setDate(loopDate.getDate() + 1); }
+                        }
+
+                        alertDates.forEach((d, index) => {
+                            eventCount++;
+                            const y = d.getFullYear(); const m = String(d.getMonth() + 1).padStart(2, '0'); const day = String(d.getDate()).padStart(2, '0');
+                            const dateStr = `${y}-${m}-${day}`;
+                            const dtStartUTC = buildUTCStringFromChinaTime(dateStr, alertTime);
+                            const dtEndUTC = addMinutesToUTCString(`${dateStr}T${alertTime}:00+08:00`, 30);
+
+                            const suffix = mode === 'continuous' ? ` [连响 ${index + 1}/${alertDates.length}]` : '';
+                            const summary = `⚠️预警：${task.name}${suffix}`;
+                            const desc = `研究中心：${center.name}\\n所属项目：${project.name}\\n具体事件：${task.name}\\n计划周期：${task.startDate} ~ ${task.endDate}`;
+
+                            icsContent += `BEGIN:VEVENT\nUID:${task.id}_${index}_${Date.now()}@cra.system\nDTSTAMP:${nowUTC}\nDTSTART:${dtStartUTC}\nDTEND:${dtEndUTC}\nSUMMARY:${summary}\nDESCRIPTION:${desc}\nBEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:CRA预警: ${task.name}\nTRIGGER:-PT0M\nEND:VALARM\nEND:VEVENT\n`;
+                        });
+                    }
+                });
+            });
+        });
+
+        icsContent += "END:VCALENDAR";
+
+        if (eventCount === 0) { closeModal('calendarConfigModal'); return alert("无可导出的提醒事项！"); }
+
+        const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8;' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = `CRA提醒_${center.name}_${new Date().toISOString().split('T')[0]}.ics`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        
+        closeModal('calendarConfigModal');
+    }
+
+    // ================= 拖拽逻辑 =================
+    function handleDragStart(e, pIndex, mIndex) { dragInfo = { pIndex, mIndex }; e.target.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); }
+    function handleDragOver(e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+    function handleDragEnter(e) { e.preventDefault(); const t = e.target.closest('.milestone'); if (t && dragInfo) t.classList.add('drag-over'); }
+    function handleDragLeave(e) { const t = e.target.closest('.milestone'); if (t) t.classList.remove('drag-over'); }
+    function handleDrop(e, targetPId, targetMIndex) {
+        e.preventDefault();
+        const t = e.target.closest('.milestone'); if (t) t.classList.remove('drag-over');
+        if (!dragInfo) return;
+        const currentCenter = getCurrentCenter();
+        const sourceProject = currentCenter.projects[dragInfo.pIndex];
+        if (sourceProject.id === targetPId && dragInfo.mIndex !== targetMIndex) {
+            const draggedItem = sourceProject.milestones.splice(dragInfo.mIndex, 1)[0];
+            sourceProject.milestones.splice(targetMIndex, 0, draggedItem);
+            syncData();
+        }
+        dragInfo = null;
+    }
+    function handleDragEnd(e) { e.target.classList.remove('dragging'); document.querySelectorAll('.milestone').forEach(el => el.classList.remove('drag-over')); }
+
+    // ================= 日期与状态计算 =================
+    function analyzeDateOnly(endDateStr) {
+        if(!endDateStr) return null;
+        const today = new Date(); today.setHours(0,0,0,0);
+        const endDate = new Date(endDateStr); endDate.setHours(0,0,0,0);
+        const diffDays = Math.ceil((endDate - today) / (1000 * 60 * 60 * 24));
+        if (diffDays < 0) return { class: 'status-danger', text: `逾期 ${Math.abs(diffDays)} 天` };
+        if (diffDays <= 3) return { class: 'status-warning', text: `剩 ${diffDays} 天` };
+        return { class: 'status-normal', text: `剩 ${diffDays} 天` };
+    }
+    function analyzeTask(task) {
+        if(task.completed) return { class: 'task-success', badge: '已完成', count: '-' };
+        const res = analyzeDateOnly(task.endDate);
+        if(!res) return { class: 'task-normal', badge: '未定', count: '-' };
+        if(res.class === 'status-danger') return { class: 'task-danger', badge: '已逾期', count: res.text };
+        if(res.class === 'status-warning') return { class: 'task-warning', badge: '即将到期', count: res.text };
+        return { class: 'task-normal', badge: '进行中', count: res.text };
+    }
+
+    // ================= 核心渲染页面 =================
+    function render() {
+        const selectorArea = document.getElementById('centerSelector');
+        const infoArea = document.getElementById('centerInfoArea');
+        const tabsArea = document.getElementById('tabsContainer');
+        const app = document.getElementById('app');
+        
+        // 1. 渲染顶部中心 Pills
+        let pillsHtml = '';
+        centersData.forEach(c => {
+            const activeClass = c.id === currentCenterId ? 'active' : '';
+            pillsHtml += `<div class="center-pill ${activeClass}" onclick="switchCenter('${c.id}')">🏥 ${c.name}</div>`;
+        });
+        pillsHtml += `<button class="btn-add-center" onclick="openCenterModal()">+ 新增中心</button>`;
+        selectorArea.innerHTML = pillsHtml;
+
+        const currentCenter = getCurrentCenter();
+
+        // 2. 如果没有中心
+        if (!currentCenter) {
+            infoArea.innerHTML = '';
+            tabsArea.style.display = 'none';
+            app.innerHTML = `<div class="empty-state"><h3>欢迎使用 CRA 管理系统</h3><p>请先点击上方 <b>+ 新增中心</b> 开始您的工作流</p></div>`;
+            return;
+        }
+
+        // 3. 渲染中心卡片
+        tabsArea.style.display = 'flex';
+        infoArea.innerHTML = `
+            <div class="center-info-card">
+                <div class="center-info-content">
+                    <h2>🏥 ${currentCenter.name}</h2>
+                    <div class="center-info-detail">
+                        <span><i>📍</i> <b>医院地址：</b>${currentCenter.hospitalAddress || '未填写'}</span>
+                        <span><i>🏨</i> <b>住宿地址：</b>${currentCenter.accommodationAddress || '未填写'}</span>
+                    </div>
+                </div>
+                <div>
+                    <button class="btn-outline" onclick="openCenterModal('${currentCenter.id}')">编辑信息</button>
+                    <button class="btn-outline-danger" onclick="deleteCenter('${currentCenter.id}')" style="margin-left:5px;">删除中心</button>
+                    <button class="btn-primary" onclick="openModal('projectModal')" style="margin-left:15px;">+ 在此中心建项目</button>
+                </div>
+            </div>
+        `;
+
+        // 4. 统计与过滤当前中心的项目
+        const activeCount = currentCenter.projects.filter(p => !p.isCompleted).length;
+        const completedCount = currentCenter.projects.filter(p => p.isCompleted).length;
+        document.getElementById('count-active').innerText = activeCount;
+        document.getElementById('count-completed').innerText = completedCount;
+
+        const displayProjects = currentCenter.projects.filter(p => currentTab === 'completed' ? p.isCompleted : !p.isCompleted);
+
+        if (displayProjects.length === 0) {
+            const msg = currentTab === 'active' ? '当前中心没有进行中的项目' : '当前中心没有已归档的项目';
+            app.innerHTML = `<div class="empty-state"><h3>${msg}</h3></div>`; 
+            return;
+        }
+
+        // 5. 渲染项目列表
+        let html = '';
+        displayProjects.forEach((project) => {
+            const pIndex = currentCenter.projects.findIndex(p => p.id === project.id);
+            
+            let pBadgeHtml = project.isCompleted ? `<span class="badge status-archived">已归档</span>` : '';
+            if (!project.isCompleted) {
+                const pStatus = analyzeDateOnly(project.endDate);
+                if (pStatus) pBadgeHtml = `<span class="badge ${pStatus.class}">${pStatus.text}</span>`;
+            }
+
+            const pStart = project.startDate || '未设置'; const pEnd = project.endDate || '未设置';
+            const isCollapsed = project.isCollapsed;
+            const cardArchivedClass = project.isCompleted ? 'archived' : '';
+
+            const archiveBtnHtml = project.isCompleted 
+                ? `<button class="btn-outline" onclick="toggleProjectArchive('${project.id}')">🔄 恢复</button>`
+                : `<button class="btn-outline" onclick="toggleProjectArchive('${project.id}')">✅ 归档</button>`;
+
+            html += `
+            <div class="project-card ${cardArchivedClass}">
+                <div class="project-header">
+                    <div class="project-title-area" onclick="toggleCollapse('${project.id}')" title="点击展开/收起项目">
+                        <h2 class="project-title">
+                            <span class="collapse-icon">${isCollapsed ? '▶' : '▼'}</span>
+                            <input type="checkbox" class="export-cb" value="${project.id}" onclick="event.stopPropagation()" title="勾选以加入导出列表">
+                            📊 ${project.name} ${pBadgeHtml}
+                        </h2>
+                        <div class="project-dates" onclick="event.stopPropagation()">
+                            项目周期: 
+                            <span class="clickable-date" title="点击修改日期" onclick="openEditDateModal(event, 'project', '${project.id}')">
+                                ${pStart} ~ ${pEnd}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="project-actions">
+                        <button class="btn-outline" onclick="openMoveProjectModal('${project.id}')">➡️ 转移中心</button>
+                        ${archiveBtnHtml}
+                        <button class="btn-outline" onclick="showAddMilestone('${project.id}')">+ 新节点</button>
+                        <button class="btn-outline-danger" onclick="deleteProject('${project.id}')">删除</button>
+                    </div>
+                </div>
+                
+                <div class="project-body" style="display: ${isCollapsed ? 'none' : 'block'};">
+            `;
+            
+            if(project.milestones.length === 0) html += `<p style="color:#999;font-size:13px;text-align:center;">暂无节点，请先新建大节点</p>`;
+
+            project.milestones.forEach((milestone, mIndex) => {
+                let mBadgeHtml = '';
+                if (!project.isCompleted) {
+                    const mStatus = analyzeDateOnly(milestone.endDate);
+                    if(mStatus) mBadgeHtml = `<span class="badge ${mStatus.class}">阶段${mStatus.text}</span>`;
+                }
+
+                const mStart = milestone.startDate || '未设置'; const mEnd = milestone.endDate || '未设置';
+
+                html += `
+                <div class="milestone" draggable="true" 
+                     ondragstart="handleDragStart(event, ${pIndex}, ${mIndex})"
+                     ondragover="handleDragOver(event)"
+                     ondragenter="handleDragEnter(event)"
+                     ondragleave="handleDragLeave(event)"
+                     ondrop="handleDrop(event, '${project.id}', ${mIndex})"
+                     ondragend="handleDragEnd(event)">
+                    <div class="milestone-header">
+                        <div class="milestone-title-area">
+                            <div class="milestone-title">
+                                <span class="drag-handle" title="按住拖动排序">☰</span> 📌 ${milestone.name} ${mBadgeHtml}
+                            </div>
+                            <div class="milestone-dates">
+                                阶段周期: 
+                                <span class="clickable-date" title="点击修改日期" onclick="openEditDateModal(event, 'milestone', '${project.id}', '${milestone.id}')">
+                                    ${mStart} ~ ${mEnd}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="milestone-actions">
+                            <button class="btn-outline" style="font-size:12px; padding:4px 8px;" onclick="showAddTask('${project.id}', '${milestone.id}')">+ 录入事件</button>
+                            <button class="btn-outline-danger" onclick="deleteMilestone('${project.id}', '${milestone.id}')">删除</button>
+                        </div>
+                    </div>
+                    <div class="task-list">`;
+                
+                if(milestone.tasks.length === 0) html += `<div style="color:#aaa;font-size:12px;">暂无事件...</div>`;
+
+                milestone.tasks.forEach(task => {
+                    const status = analyzeTask(task);
+                    const btn = task.completed 
+                        ? `<button class="btn-cancel" onclick="toggleTask('${project.id}', '${milestone.id}', '${task.id}')">撤销</button>`
+                        : `<button class="btn-success" onclick="toggleTask('${project.id}', '${milestone.id}', '${task.id}')">完成 ✔</button>`;
+
+                    html += `
+                    <div class="task-item ${status.class}">
+                        <div class="task-info">
+                            <div class="task-name"><span>${task.name}</span></div>
+                            <div class="task-dates">
+                                事件周期: 
+                                <span class="clickable-date" title="点击修改日期" onclick="openEditDateModal(event, 'task', '${project.id}', '${milestone.id}', '${task.id}')">
+                                    ${task.startDate} ~ ${task.endDate}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="task-status-area">
+                            <span class="badge">${status.badge}</span>
+                            <span class="countdown">${status.count}</span>
+                            ${btn}
+                            <button class="btn-danger-small" onclick="deleteTask('${project.id}', '${milestone.id}', '${task.id}')">删除</button>
+                        </div>
+                    </div>`;
+                });
+
+                html += `</div></div>`;
+            });
+            html += `</div></div>`;
+        });
+
+        app.innerHTML = html;
+    }
+
+    window.onload = init;
+
+</script>
+</body>
+</html>
